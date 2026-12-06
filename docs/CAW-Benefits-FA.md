@@ -1,3 +1,5 @@
+> **SUPERSEDED IN PART (December 2026):** this is the original Persian design note, kept as a supplementary version. It predates the Chainlink VRF jury-randomness redesign and the production review fixes. The current English primaries are `docs/CAW-Upgrade-V1.md` and `docs/CAW-Benefits.md`, and the authoritative status is in `README.md` and `docs/PRODUCTION_REVIEW.md`.
+
 # مزیت‌های واقعی CAW — چرخش واقعی دارایی
 تاریخ: ۲۰۲۶-۱۲-۰۵ — اصل ثابت: رفتار توکن CAW عوض نمی‌شود؛ مزیت‌ها با قراردادهای جدا و اختیاری ساخته می‌شوند.
 حجم فقط از استفاده واقعی می‌آید: آدم واقعی، خرید واقعی، انتقال واقعی. بدون حجم‌سازی مصنوعی و تراکنش چرخشی.

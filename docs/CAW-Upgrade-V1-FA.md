@@ -1,3 +1,5 @@
+> **SUPERSEDED IN PART (December 2026):** this is the original Persian design note, kept as a supplementary version. It predates the Chainlink VRF jury-randomness redesign and the production review fixes. The current English primaries are `docs/CAW-Upgrade-V1.md` and `docs/CAW-Benefits.md`, and the authoritative status is in `README.md` and `docs/PRODUCTION_REVIEW.md`.
+
 # ارتقای CAW — نسخه ۱: پروتکل + هویت امن
 تاریخ: ۲۰۲۶-۱۲-۰۵ — وضعیت: نمونه اولیه (Prototype) — ممیزی نشده، روی شبکه اصلی مستقر نشده است.
 
