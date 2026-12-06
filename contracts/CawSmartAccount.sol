@@ -48,7 +48,30 @@ contract CawSmartAccount {
         _;
     }
 
+    // Fix C-1: session keys get an explicit (target, selector) allowlist
+    // for contract calls, set by the owner. Plain native-currency transfers
+    // (empty calldata) stay allowed within the daily limit - that is what
+    // the limit denominates. Without an allowlist entry a session key can
+    // no longer ask the account to call arbitrary contracts (e.g. transfer
+    // the account's ERC-20/NFT assets with value == 0).
+    mapping(address => mapping(bytes4 => bool)) public sessionCallAllowed;
+
+    event SessionCallAllowed(address indexed target, bytes4 indexed selector, bool allowed);
+
+    function setSessionCallAllowed(address target, bytes4 selector, bool allowed) external onlyOwner {
+        sessionCallAllowed[target][selector] = allowed;
+        emit SessionCallAllowed(target, selector, allowed);
+    }
+
     constructor(address _owner, bytes32 _pqKeyHash, address[3] memory _guardians) {
+        // Fix L-6: validate owner and guardians (distinct, non-zero, not
+        // the owner) - duplicates could make 2-of-3 recovery unreachable.
+        require(_owner != address(0), "zero owner");
+        for (uint256 i = 0; i < 3; i++) {
+            require(_guardians[i] != address(0), "zero guardian");
+            require(_guardians[i] != _owner, "guardian is owner");
+            for (uint256 j = i + 1; j < 3; j++) require(_guardians[i] != _guardians[j], "dup guardian");
+        }
         owner = _owner;
         pqKeyHash = _pqKeyHash;
         guardians = _guardians;
@@ -67,6 +90,12 @@ contract CawSmartAccount {
             }
             require(s.spentToday + value <= s.dailyLimit, "over daily limit");
             s.spentToday += value;
+            // Fix C-1: contract calls from session keys need an allowlist
+            // entry; only plain native transfers (empty data) are free.
+            if (data.length > 0) {
+                require(data.length >= 4, "bad calldata");
+                require(sessionCallAllowed[to][bytes4(data)], "call not allowlisted");
+            }
         }
         (bool ok, bytes memory ret) = to.call{value: value}(data);
         require(ok, "call failed");
@@ -85,6 +114,7 @@ contract CawSmartAccount {
     }
 
     function rotateOwnerKey(address newOwner, bytes32 newPqKeyHash) external onlyOwner {
+        require(newOwner != address(0), "zero owner");
         emit OwnerChanged(owner, newOwner);
         owner = newOwner;
         pqKeyHash = newPqKeyHash;
@@ -98,6 +128,10 @@ contract CawSmartAccount {
 
     function startRecovery(address newOwner, bytes32 newPqKeyHash) external {
         require(_guardianIndex(msg.sender) >= 0, "not guardian");
+        require(newOwner != address(0), "zero owner");
+        // Fix M-8: a recovery already in progress cannot be reset by a
+        // single guardian; it must execute or be cancelled by the owner.
+        require(!recovery.active, "recovery in progress");
         recovery = Recovery(newOwner, newPqKeyHash, block.timestamp + RECOVERY_DELAY, 0, true);
         recovery.approvals = 1 << uint256(_guardianIndex(msg.sender));
         emit RecoveryStarted(newOwner, recovery.executableAt);

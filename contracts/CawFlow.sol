@@ -50,7 +50,16 @@ contract CawFlow {
     event RewardClaimed(address indexed user, uint256 amount);
     event PostFeeReceived(uint256 amount);
 
+    uint256 private _guardStatus = 1;
+    modifier nonReentrant() {
+        require(_guardStatus == 1, "reentrant");
+        _guardStatus = 2;
+        _;
+        _guardStatus = 1;
+    }
+
     constructor(address _caw, uint256 _postFee, uint256 _recawFee) {
+        require(_caw != address(0), "no token");
         caw = ICAW(_caw);
         postFee = _postFee;
         recawFee = _recawFee;
@@ -63,7 +72,7 @@ contract CawFlow {
         rewardDebt[user] = (staked[user] * accRewardPerShare) / 1e18;
     }
 
-    function stake(uint256 amount) external {
+    function stake(uint256 amount) external nonReentrant {
         require(amount > 0, "zero");
         _settle(msg.sender);
         require(caw.transferFrom(msg.sender, address(this), amount), "transfer failed");
@@ -73,7 +82,7 @@ contract CawFlow {
         emit Staked(msg.sender, amount);
     }
 
-    function unstake(uint256 amount) external {
+    function unstake(uint256 amount) external nonReentrant {
         require(staked[msg.sender] >= amount, "insufficient");
         _settle(msg.sender);
         staked[msg.sender] -= amount;
@@ -89,7 +98,7 @@ contract CawFlow {
         return pendingStored[user] + extra;
     }
 
-    function claimReward() external {
+    function claimReward() external nonReentrant {
         _settle(msg.sender);
         uint256 amt = pendingStored[msg.sender];
         require(amt > 0, "nothing to claim");
@@ -104,7 +113,7 @@ contract CawFlow {
     /// the fee is held and shared once staking exists (accPerShare applied later
     /// would dilute it, so with zero stakers the fee goes to the burn address,
     /// exactly like username minting in the manifesto).
-    function post(bytes32 contentHash) external returns (uint256 postId) {
+    function post(bytes32 contentHash) external nonReentrant returns (uint256 postId) {
         require(contentHash != bytes32(0), "empty");
         require(caw.transferFrom(msg.sender, address(this), postFee), "fee failed");
         if (totalStaked > 0) {
@@ -120,9 +129,10 @@ contract CawFlow {
 
     /// Like = tip. The amount is chosen by the liker and goes DIRECTLY to the
     /// original poster's wallet (manifesto rule v.ii). One like per user per post.
-    function like(uint256 postId, uint256 tipAmount) external {
+    function like(uint256 postId, uint256 tipAmount) external nonReentrant {
         Post storage p = posts[postId];
         require(p.exists, "no post");
+        require(msg.sender != p.author, "self-like"); // header rule: no self-dealing (fix M-11/BUG-QA-2)
         require(!hasLiked[postId][msg.sender], "already liked");
         require(tipAmount > 0, "tip zero");
         hasLiked[postId][msg.sender] = true;
@@ -132,9 +142,10 @@ contract CawFlow {
     }
 
     /// ReCAW (retweet). Fixed fee, sent to the original poster (manifesto v.iii).
-    function recaw(uint256 postId) external {
+    function recaw(uint256 postId) external nonReentrant {
         Post storage p = posts[postId];
         require(p.exists, "no post");
+        require(msg.sender != p.author, "self-recaw"); // header rule: no self-dealing (fix M-11/BUG-QA-2)
         require(!hasRecawed[postId][msg.sender], "already recawed");
         hasRecawed[postId][msg.sender] = true;
         p.recaws += 1;
